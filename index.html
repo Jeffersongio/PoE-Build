@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoE Build Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="header-left">
+      <h1>⚔ PoE Build Tracker</h1>
+      <p>PATH OF EXILE — GERENCIADOR DE BUILDS</p>
+    </div>
+    <div class="header-actions">
+      <div id="syncStatus" class="sync-status" onclick="openGistModal()" title="Configurar sincronização com GitHub Gist">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncLabel">Configurar Nuvem</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btnSync" onclick="syncNow()" style="display:none" title="Sincronizar agora">↻ Sync</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportData()">↓ Exportar</button>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('importFile').click()">↑ Importar</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      <button class="btn btn-ghost btn-sm" onclick="openPobModal()" title="Importar build do Path of Building">📋 Importar PoB</button>
+      <button class="btn btn-primary" onclick="openBuildModal()">+ Nova Build</button>
+    </div>
+  </header>
+
+  <!-- STATS -->
+  <div class="stats-bar" id="statsBar"></div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('builds', this)">Builds</button>
+    <button class="tab" onclick="switchTab('items', this)">Itens</button>
+  </div>
+
+  <!-- BUILDS TAB -->
+  <div id="tab-builds">
+    <div class="toolbar">
+      <input class="search-box" type="text" id="searchBuilds" placeholder="Buscar build..." oninput="renderBuilds()">
+      <select class="filter-sel" id="filterStatus" onchange="renderBuilds()">
+        <option value="">Todos os status</option>
+        <option>Quero Fazer</option>
+        <option>Planejando</option>
+        <option>Em Progresso</option>
+        <option>Completa</option>
+        <option>Abandonada</option>
+      </select>
+      <select class="filter-sel" id="filterClass" onchange="renderBuilds()">
+        <option value="">Todas as classes</option>
+        <option>Marauder</option><option>Ranger</option><option>Witch</option>
+        <option>Duelist</option><option>Templar</option><option>Shadow</option><option>Scion</option>
+      </select>
+    </div>
+    <div class="builds-grid" id="buildsGrid"></div>
+  </div>
+
+  <!-- ITEMS TAB -->
+  <div id="tab-items" style="display:none">
+    <div class="toolbar">
+      <input class="search-box" type="text" id="searchItems" placeholder="Buscar item..." oninput="renderItems()">
+      <select class="filter-sel" id="filterItemBuild" onchange="renderItems()">
+        <option value="">Todas as builds</option>
+      </select>
+      <select class="filter-sel" id="filterItemStatus" onchange="renderItems()">
+        <option value="">Todos os status</option>
+        <option>Não Adquirido</option><option>Procurando</option>
+        <option>Comprado</option><option>Equipado</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="openItemModal()">+ Novo Item</button>
+    </div>
+    <div class="items-table-wrap">
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th style="width:60px">Imagem</th>
+            <th>Item / Build</th>
+            <th>Slot</th>
+            <th>Custo</th>
+            <th>Links</th>
+            <th>Status</th>
+            <th style="width:100px">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BUILD -->
+<div class="modal-overlay" id="buildModal" onclick="closeOnOverlay(event,'buildModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="buildModalTitle">Nova Build</span>
+      <button class="modal-close" onclick="closeModal('buildModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group span2">
+          <label>Nome da Build *</label>
+          <input type="text" id="f_bname" placeholder="Ex: WoC Mine Assassin 3.28">
+        </div>
+        <div class="form-group">
+          <label>Classe</label>
+          <select id="f_bclass">
+            <option value="">Selecionar...</option>
+            <option>Marauder</option><option>Ranger</option><option>Witch</option>
+            <option>Duelist</option><option>Templar</option><option>Shadow</option><option>Scion</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Ascendência</label>
+          <select id="f_basc">
+            <option value="">Selecionar...</option>
+            <option>Juggernaut</option><option>Berserker</option><option>Chieftain</option>
+            <option>Raider</option><option>Deadeye</option><option>Pathfinder</option>
+            <option>Necromancer</option><option>Elementalist</option><option>Occultist</option>
+            <option>Champion</option><option>Gladiator</option><option>Slayer</option>
+            <option>Inquisitor</option><option>Hierophant</option><option>Guardian</option>
+            <option>Assassin</option><option>Saboteur</option><option>Trickster</option>
+            <option>Ascendant</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Custo em Chaos (C)</label>
+          <input type="number" id="f_bchaos" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Custo em Divine (Div)</label>
+          <input type="number" id="f_bdiv" placeholder="0" min="0" step="0.01">
+        </div>
+        <div class="form-group span2">
+          <label>Link do Guia (pobb.in / YouTube / Maxroll)</label>
+          <input type="url" id="f_blink" placeholder="https://pobb.in/...">
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="f_bstatus">
+            <option>Quero Fazer</option>
+            <option>Planejando</option>
+            <option>Em Progresso</option>
+            <option>Completa</option>
+            <option>Abandonada</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Progresso (0–100%)</label>
+          <input type="number" id="f_bprog" placeholder="0" min="0" max="100">
+        </div>
+        <div class="form-group span2">
+          <label>Observações</label>
+          <textarea id="f_bnotes" placeholder="Liga, boss alvo, notas gerais..."></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('buildModal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveBuild()">Salvar Build</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ITEM -->
+<div class="modal-overlay" id="itemModal" onclick="closeOnOverlay(event,'itemModal')">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <span class="modal-title" id="itemModalTitle">Novo Item</span>
+      <button class="modal-close" onclick="closeModal('itemModal')">×</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- WIKI SEARCH BAR -->
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius2);padding:14px 16px;margin-bottom:18px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px">🔍 Buscar item pela PoE Wiki</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="wikiSearch" placeholder="Digite o nome do item: Kaom's Heart, Cloak of Flame..." 
+            style="flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:9px 12px;color:var(--text);font-family:'Crimson Pro',serif;font-size:15px;outline:none"
+            onkeydown="if(event.key==='Enter')searchWiki()"
+            oninput="clearWikiResults()">
+          <button class="btn btn-ghost" onclick="searchWiki()" id="wikiSearchBtn">Buscar</button>
+        </div>
+        <div id="wikiResults" style="margin-top:10px;display:none;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto"></div>
+        <div id="wikiLoading" style="display:none;font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-top:8px">Buscando na PoE Wiki...</div>
+        <div id="wikiError" style="display:none;font-size:12px;color:var(--red2);font-family:'JetBrains Mono',monospace;margin-top:8px"></div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group span2">
+          <label>Nome do Item *</label>
+          <input type="text" id="f_iname" placeholder="Ex: Cloak of Flame, Kaom's Heart...">
+        </div>
+        <div class="form-group">
+          <label>Build *</label>
+          <select id="f_ibuild"></select>
+        </div>
+        <div class="form-group">
+          <label>Slot</label>
+          <select id="f_islot">
+            <option value="">Selecionar...</option>
+            <option>Capacete</option><option>Peitoral</option><option>Luvas</option>
+            <option>Botas</option><option>Cinto</option><option>Amuleto</option>
+            <option>Anel Esquerdo</option><option>Anel Direito</option>
+            <option>Arma Esquerda</option><option>Arma Direita</option>
+            <option>Frasco 1</option><option>Frasco 2</option><option>Frasco 3</option>
+            <option>Frasco 4</option><option>Frasco 5</option>
+            <option>Joia</option><option>Gema</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Custo em Chaos (C)</label>
+          <input type="number" id="f_ichaos" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Custo em Divine (Div)</label>
+          <input type="number" id="f_idiv" placeholder="0" min="0" step="0.01">
+        </div>
+        <div class="form-group span2">
+          <label>Link de Compra (trade.poe)</label>
+          <input type="url" id="f_ilink" placeholder="https://pathofexile.com/trade/...">
+        </div>
+        <div class="form-group span2">
+          <label>URL da Imagem / Print do Item</label>
+          <input type="url" id="f_iimg" placeholder="https://imgur.com/..." oninput="previewImg(this,'imgPreview')">
+          <div class="img-preview-wrap">
+            <img id="imgPreview" class="img-preview" alt="preview" onerror="this.style.display='none'" onload="this.classList.add('show');this.style.display='block'">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="f_istatus">
+            <option>Não Adquirido</option>
+            <option>Procurando</option>
+            <option>Comprado</option>
+            <option>Equipado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Notas</label>
+          <input type="text" id="f_inotes" placeholder="Tier mínimo, rolls necessários...">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('itemModal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveItem()">Salvar Item</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POB IMPORT -->
+<div class="modal-overlay" id="pobModal" onclick="closeOnOverlay(event,'pobModal')">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-header">
+      <span class="modal-title">📋 Importar do Path of Building</span>
+      <button class="modal-close" onclick="closeModal('pobModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;font-size:13px;color:var(--text2);line-height:1.7">
+        <strong style="color:var(--gold);font-family:'Cinzel',serif;font-size:11px;letter-spacing:0.06em">COMO USAR — 3 formas aceitas</strong><br>
+        <span style="color:var(--green2)">①</span> Cole o <strong>link do pobb.in</strong> direto: <code style="background:var(--bg4);padding:1px 6px;border-radius:4px;font-size:11px">https://pobb.in/o61clWzHnzhJ</code><br>
+        <span style="color:var(--gold)">②</span> Cole o <strong>código bruto</strong> do PoB (Export → Copy): o bloco longo de letras/números<br>
+        <span style="color:var(--blue2)">③</span> No PoB: <strong>Import/Export Build</strong> → aba <strong>Build Sharing</strong> → copie o código
+      </div>
+      <div class="form-grid full" style="gap:14px">
+        <div class="form-group">
+          <label>Selecionar Build *</label>
+          <select id="pob_build"></select>
+        </div>
+        <div class="form-group">
+          <label>URL do pobb.in ou Código do PoB</label>
+          <textarea id="pob_code" style="min-height:90px;font-family:'JetBrains Mono',monospace;font-size:11px;word-break:break-all" placeholder="Cole aqui o link do pobb.in OU o código do PoB:&#10;&#10;https://pobb.in/o61clWzHnzhJ&#10;&#10;ou&#10;&#10;eNqVWG1v2zAQ/iuC..."></textarea>
+        </div>
+      </div>
+      <div id="pobPreview" style="display:none;margin-top:16px">
+        <div style="font-family:'Cinzel',serif;font-size:12px;color:var(--gold);letter-spacing:0.06em;margin-bottom:10px">ITENS ENCONTRADOS</div>
+        <div id="pobItemList" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto"></div>
+      </div>
+      <div id="pobError" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.3);border-radius:var(--radius);font-size:13px;color:var(--red2)"></div>
+      <div class="form-actions" style="margin-top:20px">
+        <button class="btn btn-ghost" onclick="closeModal('pobModal')">Cancelar</button>
+        <button class="btn btn-ghost" onclick="parsePob()">🔍 Analisar Código</button>
+        <button class="btn btn-primary" id="pobImportBtn" style="display:none" onclick="importPobItems()">✓ Importar Todos os Itens</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL GIST CONFIG -->
+<div class="modal-overlay" id="gistModal" onclick="closeOnOverlay(event,'gistModal')">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">☁ Sincronização com GitHub Gist</span>
+      <button class="modal-close" onclick="closeModal('gistModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px;color:var(--text2);line-height:1.7">
+        <strong style="color:var(--gold);font-family:'Cinzel',serif;font-size:12px;letter-spacing:0.06em">COMO FUNCIONA</strong><br>
+        Seus dados ficam salvos em um <strong>Gist privado</strong> no seu GitHub.<br>
+        Acesse de qualquer dispositivo — basta ter o token e o Gist ID configurados.
+      </div>
+      <div class="form-grid full" style="gap:14px">
+        <div class="form-group">
+          <label>GitHub Personal Access Token</label>
+          <div class="input-eye-wrap">
+            <input type="password" id="f_gtoken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+            <button class="input-eye-btn" onclick="toggleTokenVis()" id="eyeBtn">👁</button>
+          </div>
+          <span style="font-size:11px;color:var(--text3);margin-top:4px;display:block">
+            Crie em: <a href="https://github.com/settings/tokens/new?scopes=gist&description=PoE+Tracker" target="_blank" style="color:var(--blue2)">github.com/settings/tokens</a>
+            — precisa apenas do escopo <code style="background:var(--bg4);padding:1px 5px;border-radius:4px">gist</code>
+          </span>
+        </div>
+        <div class="form-group">
+          <label>Gist ID <span style="color:var(--text3);font-size:10px">(deixe vazio para criar automaticamente)</span></label>
+          <input type="text" id="f_ggist" placeholder="a1b2c3d4e5f6... (opcional)">
+        </div>
+        <div class="form-group">
+          <label>Auto-sincronizar</label>
+          <select id="f_gauto">
+            <option value="0">Desligado (manual)</option>
+            <option value="60000">A cada 1 minuto</option>
+            <option value="300000">A cada 5 minutos</option>
+            <option value="600000">A cada 10 minutos</option>
+          </select>
+        </div>
+      </div>
+      <div id="gistStatusMsg" style="display:none;margin-top:14px;padding:10px 14px;border-radius:var(--radius);font-size:13px"></div>
+      <div class="form-actions" style="flex-wrap:wrap;gap:8px">
+        <button class="btn btn-danger btn-sm" onclick="clearGistConfig()" style="margin-right:auto">🗑 Limpar Config</button>
+        <button class="btn btn-ghost" onclick="closeModal('gistModal')">Cancelar</button>
+        <button class="btn btn-ghost" onclick="testGist()">🔍 Testar</button>
+        <button class="btn btn-primary" onclick="saveGistConfig()">Salvar & Conectar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="">
+</div>
+<script src="./app.js"></script>
+</body>
+</html>
